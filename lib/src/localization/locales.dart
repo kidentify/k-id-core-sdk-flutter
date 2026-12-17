@@ -48,6 +48,8 @@ const englishStrings = KidStrings(
     waiting: 'Waiting for your grownup to approve',
     verifying: 'Check your email to verify your age',
     error: 'Something went wrong. Please try again.',
+    ageCheckFailed: 'We could not verify your age.',
+    grownupDeclined: 'Your grownup did not approve this request.',
   ),
   subdivisions: {
     'AU-ACT': 'Australian Capital Territory',
@@ -246,6 +248,8 @@ const localizationAr = KidLocalization(
     waiting: 'في انتظار موافقة الشخص البالغ',
     verifying: 'راجع بريدك الإلكتروني للتحقق من عمرك',
     error: 'حدث خطأ ما. الرجاء المحاولة مرة أخرى.',
+    ageCheckFailed: 'لم نتمكن من التحقق من عمرك.',
+    grownupDeclined: 'لم يوافق الشخص البالغ على هذا الطلب.',
   ),
   subdivisions: {
     'AU-ACT': 'إقليم العاصمة الأسترالية',
@@ -450,6 +454,8 @@ const localizationDe = KidLocalization(
     waiting: 'Warten auf die Zustimmung der erwachsenen Person',
     verifying: 'Prüfen Sie Ihre E-Mails, um Ihr Alter zu verifizieren',
     error: 'Etwas ist schiefgelaufen. Bitte versuchen Sie es erneut.',
+    ageCheckFailed: 'Wir konnten Ihr Alter nicht verifizieren.',
+    grownupDeclined: 'Die erwachsene Person hat diese Anfrage nicht genehmigt.',
   ),
   subdivisions: {
     'AU-ACT': 'Australisches Hauptstadtterritorium',
@@ -654,6 +660,8 @@ const localizationEnGB = KidLocalization(
     waiting: 'Waiting for your grownup to approve',
     verifying: 'Check your email to verify your age',
     error: 'Something went wrong. Please try again.',
+    ageCheckFailed: 'We could not verify your age.',
+    grownupDeclined: 'Your grownup did not approve this request.',
   ),
   subdivisions: {
     'AU-ACT': 'Australian Capital Territory',
@@ -854,6 +862,8 @@ const localizationEs = KidLocalization(
     waiting: 'Esperando la aprobación de un adulto',
     verifying: 'Revisa tu correo electrónico para verificar tu edad',
     error: 'Algo salió mal. Inténtelo nuevamente.',
+    ageCheckFailed: 'No pudimos verificar tu edad.',
+    grownupDeclined: 'Un adulto no aprobó esta solicitud.',
   ),
   subdivisions: {
     'AU-ACT': 'Territorio de la Capital Australiana',
@@ -1059,6 +1069,8 @@ const localizationEsMX = KidLocalization(
     waiting: 'Esperando la aprobación de un adulto',
     verifying: 'Revisa tu correo electrónico para verificar tu edad',
     error: 'Algo salió mal. Por favor, inténtalo de nuevo.',
+    ageCheckFailed: 'No pudimos verificar tu edad.',
+    grownupDeclined: 'Un adulto no aprobó esta solicitud.',
   ),
   subdivisions: {
     'AU-ACT': 'Territorio de la Capital Australiana',
@@ -1265,6 +1277,8 @@ const localizationFr = KidLocalization(
     waiting: 'En attente de l\'accord d\'un adulte',
     verifying: 'Consultez vos e-mails pour vérifier votre âge',
     error: 'Une erreur s\'est produite. Veuillez réessayer.',
+    ageCheckFailed: 'Nous n\'avons pas pu vérifier votre âge.',
+    grownupDeclined: 'Un adulte n\'a pas approuvé cette demande.',
   ),
   subdivisions: {
     'AU-ACT': 'Territoire de la capitale australienne',
@@ -1469,6 +1483,8 @@ const localizationFrCA = KidLocalization(
     waiting: 'En attente de l\'accord d\'un adulte',
     verifying: 'Consultez votre courriel pour vérifier votre âge',
     error: 'Une erreur s\'est produite. Veuillez réessayer.',
+    ageCheckFailed: 'Nous n\'avons pas pu vérifier votre âge.',
+    grownupDeclined: 'Un adulte n\'a pas approuvé cette demande.',
   ),
   subdivisions: {
     'AU-ACT': 'Territoire de la capitale australienne',
@@ -1674,6 +1690,8 @@ const localizationHi = KidLocalization(
     waiting: 'बड़े की मंज़ूरी का इंतज़ार है',
     verifying: 'अपनी उम्र की पुष्टि करने के लिए अपना ईमेल देखें',
     error: 'कुछ गलत हुआ। कृपया पुनः प्रयास करें।',
+    ageCheckFailed: 'हम आपकी उम्र की पुष्टि नहीं कर सके।',
+    grownupDeclined: 'बड़े ने इस अनुरोध को मंज़ूरी नहीं दी।',
   ),
   subdivisions: {
     'AU-ACT': 'ऑस्ट्रेलियाई राजधानी क्षेत्र',
@@ -1875,6 +1893,8 @@ const localizationId = KidLocalization(
     waiting: 'Menunggu persetujuan orang dewasa',
     verifying: 'Periksa email Anda untuk memverifikasi usia Anda',
     error: 'Terjadi kesalahan. Silakan coba lagi.',
+    ageCheckFailed: 'Kami tidak dapat memverifikasi usia Anda.',
+    grownupDeclined: 'Orang dewasa tidak menyetujui permintaan ini.',
   ),
   subdivisions: {
     'AU-ACT': 'Wilayah Ibu Kota Australia',
@@ -2079,6 +2099,8 @@ const localizationIt = KidLocalization(
     waiting: 'In attesa dell\'approvazione di un adulto',
     verifying: 'Controlla la tua email per verificare la tua età',
     error: 'Si è verificato un errore. Riprova.',
+    ageCheckFailed: 'Non è stato possibile verificare la tua età.',
+    grownupDeclined: 'Un adulto non ha approvato questa richiesta.',
   ),
   subdivisions: {
     'AU-ACT': 'Territorio della Capitale Australiana',
@@ -2287,6 +2309,8 @@ const localizationJa = KidLocalization(
     waiting: '大人の人の承認を待っています',
     verifying: '年齢を確認するには、メールをご確認ください',
     error: '何か問題が発生しました。もう一度お試しください。',
+    ageCheckFailed: '年齢を確認できませんでした。',
+    grownupDeclined: '大人の人がこのリクエストを承認しませんでした。',
   ),
   subdivisions: {
     'AU-ACT': 'オーストラリア首都特別地域',
@@ -2485,6 +2509,8 @@ const localizationKo = KidLocalization(
     waiting: '어른의 승인을 기다리는 중',
     verifying: '나이를 인증하려면 이메일을 확인해 주세요',
     error: '문제가 발생했습니다. 다시 시도해주세요.',
+    ageCheckFailed: '연령을 인증하지 못했어요.',
+    grownupDeclined: '어른이 이 요청을 승인하지 않았어요.',
   ),
   subdivisions: {
     'AU-ACT': '오스트레일리아 수도 준주',
@@ -2683,6 +2709,8 @@ const localizationMs = KidLocalization(
     waiting: 'Menunggu kelulusan orang dewasa',
     verifying: 'Semak e-mel anda untuk mengesahkan umur anda',
     error: 'Sesuatu telah berlaku. Sila cuba lagi.',
+    ageCheckFailed: 'Kami tidak dapat mengesahkan umur anda.',
+    grownupDeclined: 'Orang dewasa tidak meluluskan permintaan ini.',
   ),
   subdivisions: {
     'AU-ACT': 'Wilayah Ibu Kota Australia',
@@ -2887,6 +2915,8 @@ const localizationNl = KidLocalization(
     waiting: 'Wachten op goedkeuring van een volwassene',
     verifying: 'Controleer uw e-mail om uw leeftijd te verifiëren',
     error: 'Er is iets misgegaan. Probeer het opnieuw.',
+    ageCheckFailed: 'We konden uw leeftijd niet verifiëren.',
+    grownupDeclined: 'Een volwassene heeft dit verzoek niet goedgekeurd.',
   ),
   subdivisions: {
     'AU-ACT': 'Australisch Hoofdstedelijk Territorium',
@@ -3091,6 +3121,8 @@ const localizationPt = KidLocalization(
     waiting: 'A aguardar a aprovação de um adulto',
     verifying: 'Consulte o seu email para verificar a sua idade',
     error: 'Algo deu errado. Tente novamente.',
+    ageCheckFailed: 'Não foi possível verificar a sua idade.',
+    grownupDeclined: 'Um adulto não aprovou este pedido.',
   ),
   subdivisions: {
     'AU-ACT': 'Território da Capital Australiana',
@@ -3295,6 +3327,8 @@ const localizationPtBR = KidLocalization(
     waiting: 'Aguardando a aprovação de um adulto',
     verifying: 'Confira seu e-mail para verificar sua idade',
     error: 'Algo deu errado. Tente novamente.',
+    ageCheckFailed: 'Não foi possível verificar sua idade.',
+    grownupDeclined: 'Um adulto não aprovou esta solicitação.',
   ),
   subdivisions: {
     'AU-ACT': 'Território da Capital Australiana',
@@ -3499,6 +3533,8 @@ const localizationRu = KidLocalization(
     waiting: 'Ожидаем одобрения взрослого',
     verifying: 'Проверьте электронную почту, чтобы подтвердить возраст',
     error: 'Что-то пошло не так. Пожалуйста, повторите попытку.',
+    ageCheckFailed: 'Не удалось подтвердить ваш возраст.',
+    grownupDeclined: 'Взрослый не одобрил этот запрос.',
   ),
   subdivisions: {
     'AU-ACT': 'Австралийская столичная территория',
@@ -3706,6 +3742,8 @@ const localizationTh = KidLocalization(
     waiting: 'กำลังรอให้ผู้ใหญ่อนุมัติ',
     verifying: 'ตรวจสอบอีเมลของคุณเพื่อยืนยันอายุของคุณ',
     error: 'เกิดข้อผิดพลาดบางอย่าง โปรดลองอีกครั้ง',
+    ageCheckFailed: 'ไม่สามารถยืนยันอายุของคุณได้',
+    grownupDeclined: 'ผู้ใหญ่ไม่อนุมัติคำขอนี้',
   ),
   subdivisions: {
     'AU-ACT': 'เขตนครหลวงออสเตรเลีย',
@@ -3907,6 +3945,8 @@ const localizationTr = KidLocalization(
     waiting: 'Yetişkinin onayı bekleniyor',
     verifying: 'Yaşınızı doğrulamak için e-postanızı kontrol edin',
     error: 'Bir şeyler ters gitti. Lütfen tekrar deneyin.',
+    ageCheckFailed: 'Yaşınızı doğrulayamadık.',
+    grownupDeclined: 'Yetişkin bu isteği onaylamadı.',
   ),
   subdivisions: {
     'AU-ACT': 'Avustralya Başkent Bölgesi',
@@ -4111,6 +4151,8 @@ const localizationZh = KidLocalization(
     waiting: '正在等待大人批准',
     verifying: '请查看你的电子邮件以验证你的年龄',
     error: '发生错误。请重试。',
+    ageCheckFailed: '无法验证你的年龄。',
+    grownupDeclined: '大人没有批准这项请求。',
   ),
   subdivisions: {
     'AU-ACT': '澳大利亚首都领地',
@@ -4309,6 +4351,8 @@ const localizationZhHant = KidLocalization(
     waiting: '正在等待大人核准',
     verifying: '請查看你的電子郵件以驗證你的年齡',
     error: '發生錯誤。請再試一次。',
+    ageCheckFailed: '無法驗證你的年齡。',
+    grownupDeclined: '大人沒有核准這項請求。',
   ),
   subdivisions: {
     'AU-ACT': '澳大利亞首都特區',

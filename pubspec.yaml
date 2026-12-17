@@ -1,6 +1,6 @@
 name: k_id_core
 description: The k-ID SDK for Flutter apps. An age gate with parental consent, adult age verification, and a settings menu where players manage their permissions.
-version: 1.0.0
+version: 1.0.1
 repository: https://github.com/kidentify/k-id-core-sdk-flutter
 homepage: https://github.com/kidentify/k-id-core-sdk-flutter
 

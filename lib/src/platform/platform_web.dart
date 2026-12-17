@@ -223,7 +223,12 @@ Future<String> readIcon(String iconUrl) async {
 }
 
 /// The client for a page: its origin names it, its WebCrypto key binds its calls, and a live key runs the bot check.
-ClientOptions platformClientOptions({required String publishableKey, required String baseUrl}) => ClientOptions(
+ClientOptions platformClientOptions({
+  required String publishableKey,
+  required String baseUrl,
+  String? Function()? locale,
+}) =>
+    ClientOptions(
       publishableKey: publishableKey,
       baseUrl: baseUrl,
       deviceKeys: WebCryptoKeys(),
@@ -231,6 +236,7 @@ ClientOptions platformClientOptions({required String publishableKey, required St
       botCheck: recaptchaToken,
       readIcon: readIcon,
       forbidden: ErrorMessage.unauthorizedOrigin,
+      locale: locale,
     );
 
 /// Each country's name in [locale], from the browser's `Intl.DisplayNames`; a code it cannot name is left out.

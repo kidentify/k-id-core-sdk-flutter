@@ -58,6 +58,8 @@ class KidSettingsStrings {
     required this.waiting,
     required this.verifying,
     required this.error,
+    this.ageCheckFailed = 'We could not verify your age.',
+    this.grownupDeclined = 'Your grownup did not approve this request.',
   });
 
   final String title;
@@ -76,6 +78,8 @@ class KidSettingsStrings {
   /// Shown in place of [waiting] while the player's own age check is out.
   final String verifying;
   final String error;
+  final String ageCheckFailed;
+  final String grownupDeclined;
 }
 
 class KidPermissionStrings {

@@ -41,7 +41,11 @@ Future<String> readIcon(String iconUrl) async {
 
 /// The client for an app on iOS or Android: its hardware device key, its app id as `Kid-App-Id`, and attestation on a
 /// live key.
-ClientOptions platformClientOptions({required String publishableKey, required String baseUrl}) {
+ClientOptions platformClientOptions({
+  required String publishableKey,
+  required String baseUrl,
+  String? Function()? locale,
+}) {
   final android = defaultTargetPlatform == TargetPlatform.android;
   return ClientOptions(
     publishableKey: publishableKey,
@@ -52,6 +56,7 @@ ClientOptions platformClientOptions({required String publishableKey, required St
     readIcon: readIcon,
     platformAgeSignal: nativeAgeRange,
     forbidden: ErrorMessage.unauthorizedApp,
+    locale: locale,
   );
 }
 

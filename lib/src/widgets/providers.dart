@@ -180,7 +180,11 @@ class _KidCoreProviderState extends State<KidCoreProvider> {
   @override
   void initState() {
     super.initState();
-    final client = createClient(platformClientOptions(publishableKey: widget.publishableKey, baseUrl: widget.baseUrl));
+    final client = createClient(platformClientOptions(
+      publishableKey: widget.publishableKey,
+      baseUrl: widget.baseUrl,
+      locale: () => widget.localization?.locale,
+    ));
     _context = KidCoreContext._(client, widget.appearance, widget.localization);
     final declare = widget.declare;
     // A live key's declare is a server no-op, so a live launch skips the round trip.

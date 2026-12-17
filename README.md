@@ -4,6 +4,9 @@ The k-ID SDK for Flutter apps. It adds an age gate with parental consent, adult 
 where players manage their permissions, as drop-in widgets, composable pieces, or controllers for your own UI. The web
 (`@k-id/core-react`), iOS and Android SDKs share its surface, names, and behavior.
 
+Set it up with the [Flutter guide](https://docs.k-id.com/kai/flutter) on docs.k-id.com, and see the [Kai
+overview](https://docs.k-id.com/kai/overview) for how Kai works.
+
 ## Requirements
 
 Flutter 3.24 or later (Dart 3.5). iOS 15 or later, Android 12 (API 31) or later, and the web. macOS, Windows and Linux
@@ -242,6 +245,8 @@ KidCoreProvider(
 )
 ```
 
+The locale also sets the language of the emails k-ID sends to the player or a parent, and of the k-ID page their link opens.
+
 `getKidLocalization(Localizations.localeOf(context).toLanguageTag())` picks the locale for the player's language,
 falling back to English. `kidLocales` lists the supported locales. An Arabic locale lays the widgets out right to left.
 
@@ -280,8 +285,8 @@ The `error` widgets of `KidAgeGate` and `KidSessionVerifyAge` take no arguments:
 
 A live key also proves to k-ID that it is really your app calling, the same way the iOS, Android and web SDKs do:
 
-- **iOS:** App Attest. It works only in App Store and TestFlight builds; add the App Attest capability to your target
-  in Xcode, with the production environment.
+- **iOS:** App Attest. It works on a real device, not the simulator; add the App Attest capability to your target in
+  Xcode, with the production environment.
 - **Android:** Key Attestation. It passes only for a build signed with a certificate you listed in Kai, on a device with
   a locked bootloader and verified boot.
 - **Web:** reCAPTCHA Enterprise, run invisibly before the first call. If your page sets a Content Security Policy,
@@ -290,8 +295,8 @@ A live key also proves to k-ID that it is really your app calling, the same way 
   - `frame-src`: `https://www.google.com/recaptcha/` `https://recaptcha.google.com/recaptcha/`
   - `connect-src`: `https://www.google.com/recaptcha/`
 
-Where the check can't pass, such as a debug build, the mint gets basic trust and the SDK logs why. Use a test key while
-developing.
+When the check fails, for example a build signed with a certificate you haven't listed in Kai, the mint gets basic
+trust and the SDK logs why. Use a test key while developing.
 
 ## Declared Age Range and Play Age Signals
 
@@ -305,7 +310,9 @@ pass `age`.
   enable the Declared Age Range capability on your target in Xcode.
 - **Android:** Google Play Age Signals. Play answers with your app's own age ranges if you set them on the Age signals
   page in Play Console, or with its default ranges. It answers only for an app installed from Google Play, or sideloaded
-  on a device signed in as a license tester, and only where Play offers age signals.
+  on a device signed in as a license tester, and only where Play offers age signals. The gate also asks for the age
+  after an error, on an unsupported device, or on `VERIFICATION_REQUIRED`, which means Play has not verified the
+  player's age in a region where sharing it is mandatory. Your app is not told which one happened.
 - **Web:** no platform gives an age range, so the gate asks for the age.
 
 ## Declare (test keys)
@@ -330,7 +337,8 @@ const KidDeclare(
 `DeclareField.keep()`) to keep what k-ID already has, `DeclareField.clear()` to clear it, or `DeclareField.set(value)`
 to set it.
 
-- `permissions` - required. Each is a `PermissionName`. An unknown name is rejected, and the call fails naming it.
+- `permissions` - required. Each is a `PermissionName`. An unknown name is rejected, and the call fails naming it. The
+  full catalog of names, labels, and descriptions is in [`PERMISSIONS.md`](./PERMISSIONS.md).
 - `privacyPolicyUrl` / `termsOfServiceUrl` - optional http(s) URLs. Clearing one resets it to k-ID's default link.
 - `iconUrl` - optional app icon, a PNG or JPEG up to 5MB. A public https link is sent for k-ID to fetch; anything else
   the app can load (an asset in your pubspec, a file path, a dev server) is read by the SDK and sent inline. Clearing it

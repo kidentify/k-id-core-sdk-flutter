@@ -1,5 +1,5 @@
 group = "com.kid.core.flutter"
-version = "1.0.0"
+version = "1.0.1"
 
 buildscript {
     val kotlinVersion = "2.4.0"
@@ -54,5 +54,5 @@ kotlin {
 
 dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
-    implementation("com.google.android.play:age-signals:0.0.4")
+    implementation("com.google.android.play:age-signals:0.0.6")
 }

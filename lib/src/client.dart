@@ -134,6 +134,7 @@ class ClientOptions {
     this.readIcon,
     this.platformAgeSignal,
     this.forbidden = ErrorMessage.unauthorizedApp,
+    this.locale,
   });
 
   /// Sent as `Authorization: Bearer`.
@@ -162,6 +163,9 @@ class ClientOptions {
 
   /// The message a 403 carries: an app id or a web origin the key does not allow.
   final ErrorMessage forbidden;
+
+  /// The locale of the localization the player sees, which their emails and the pages they open follow.
+  final String? Function()? locale;
 }
 
 /// Retry-After as a whole number of seconds; anything else, an HTTP date included, is left out.
@@ -430,9 +434,11 @@ class FapiClient implements Client {
 
   @override
   Future<KidResult> challengeSendEmail(String challengeId, [String? email]) async {
+    final locale = _options.locale?.call();
     final sent = await _trusted('/challenge/send-email', method: 'POST', body: {
       'challengeId': challengeId,
       if (email != null && email.isNotEmpty) 'email': email,
+      if (locale != null && locale.isNotEmpty) 'locale': locale,
     });
     if (sent.ok) return const KidResult.ok();
     return KidResult.failed(

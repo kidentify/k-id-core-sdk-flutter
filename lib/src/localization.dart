@@ -57,6 +57,8 @@ class KidSettingsLocalization {
     this.waiting,
     this.verifying,
     this.error,
+    this.ageCheckFailed,
+    this.grownupDeclined,
   });
 
   final String? title;
@@ -75,6 +77,8 @@ class KidSettingsLocalization {
   /// Shown in place of [waiting] while the player's own age check is out.
   final String? verifying;
   final String? error;
+  final String? ageCheckFailed;
+  final String? grownupDeclined;
 }
 
 class KidPermissionLocalization {
@@ -274,6 +278,8 @@ KidStrings mergeStrings(KidLocalization? overrides) {
             waiting: s.waiting ?? d.settings.waiting,
             verifying: s.verifying ?? d.settings.verifying,
             error: s.error ?? d.settings.error,
+            ageCheckFailed: s.ageCheckFailed ?? d.settings.ageCheckFailed,
+            grownupDeclined: s.grownupDeclined ?? d.settings.grownupDeclined,
           ),
     subdivisions: {...d.subdivisions, ...?overrides.subdivisions},
     permissions: {

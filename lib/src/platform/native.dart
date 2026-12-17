@@ -74,7 +74,7 @@ ClientAttestation _appAttest() => ClientAttestation(
         // A key the server didn't accept is dropped, so the next mint attests a fresh one.
         if (sent['keyId'] != null) channel.invokeMethod<void>('saveAppAttestKeyId', {'keyId': null});
         KidLog.warn(
-            'App Attest failed. It works only in App Store and TestFlight builds; use a test key while developing.');
+            "App Attest failed. Register the app's Team ID in Kai and use the production App Attest environment.");
       },
     );
 
@@ -90,10 +90,7 @@ ClientAttestation _keyAttestation() => ClientAttestation(
       },
       minted: (sent, verified) {
         if (verified) return;
-        KidLog.warn(
-          'Key Attestation failed. It needs a release build signed with a certificate registered in Kai, on a device '
-          'with a locked bootloader; use a test key while developing.',
-        );
+        KidLog.warn("Key Attestation failed. Register the app's signing certificate in Kai.");
       },
     );
 

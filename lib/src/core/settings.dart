@@ -10,9 +10,10 @@ import 'session_store.dart';
 import 'timers.dart';
 import 'types.dart';
 
-/// The grownup-ask sub-flow: `sending` is minting and emailing; `pending` is waiting on the answer; `error` is the ask
-/// failed (it can be asked again).
-enum SettingsChallengeStatus { idle, sending, pending, error }
+/// The grownup-ask sub-flow: `sending` is minting and emailing; `pending` is waiting on the answer; `error` is the
+/// player's own request failing with nothing sent; `fail` is the challenge failing, expiring, or passing with asked
+/// permissions still off. Both can be asked again.
+enum SettingsChallengeStatus { idle, sending, pending, error, fail }
 
 class SettingsChallengeState {
   const SettingsChallengeState({
@@ -146,7 +147,7 @@ class SettingsController {
     final ask = _asks.get(_sessionId);
     if (ask != null) {
       return SettingsChallengeState(
-        status: ask.failed ? SettingsChallengeStatus.error : SettingsChallengeStatus.pending,
+        status: ask.failed ? SettingsChallengeStatus.fail : SettingsChallengeStatus.pending,
         permissions: ask.permissions,
         challengeId: ask.challengeId,
         challengeKind: ask.challengeKind,
@@ -158,9 +159,29 @@ class SettingsController {
   void _commit(SettingsState next) {
     final prev = _state.session;
     _state = next;
+    _dropSettledFailure();
     _listeners.emit();
     final session = _state.session;
     if (session != null && !identical(session, prev)) _sessions?.publish(session);
+  }
+
+  // Once every permission a failed ask asked for is on, it is dropped, so switching one off later does not bring the
+  // old failure back. Runs before the emit so listeners never see the dropped failure.
+  void _dropSettledFailure() {
+    final session = _state.session;
+    if (session == null) return;
+    final on = {
+      for (final p in session.permissions)
+        if (p.enabled) p.permissionName
+    };
+    bool allOn(List<PermissionName> names) => names.isNotEmpty && names.every(on.contains);
+    final local = _local;
+    if (local != null && local.status == SettingsChallengeStatus.error && allOn(local.permissions)) {
+      _local = null;
+      _state = _state.copyWith(challenge: _challengeState());
+    }
+    final ask = _asks.get(_sessionId);
+    if (ask != null && ask.failed && allOn(ask.permissions)) _asks.clear(_sessionId);
   }
 
   void _adoptSession(Session session) {
@@ -182,23 +203,23 @@ class SettingsController {
     _syncChallenge();
   }
 
-  Future<bool> _loadSession() async {
+  Future<SessionReread> _loadSession() async {
     try {
       final read = await _client.sessionGet(_sessionId, _etag);
-      if (read.notModified) return true;
+      if (read.notModified) return (session: _state.session, gone: false);
       final session = read.session;
       // A missing session is a failure here: the session id is a required input, unlike the age gate's resume.
       if (session == null) {
         _commit(_state.copyWith(error: read.notFound ?? toKidError(null)));
-        return true;
+        return (session: null, gone: true);
       }
       _etag = read.etag;
       _commit(_state.copyWith(session: session, isLoaded: true, error: null));
-      return true;
+      return (session: session, gone: false);
     } catch (e) {
       KidLog.error('could not load the session', e);
       _commit(_state.copyWith(error: toKidError(e)));
-      return false;
+      return (session: null, gone: false);
     }
   }
 

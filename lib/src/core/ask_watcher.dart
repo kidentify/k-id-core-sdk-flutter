@@ -13,7 +13,11 @@ import 'types.dart';
 const _minPollIntervalMs = 30000;
 const _maxPollBackoffMs = 300000;
 
-/// A grownup ask that was emailed and is waiting on an answer; `error` once it failed or expired.
+/// A re-read of the session: the session read, `gone` once k-ID no longer has it, or neither when the read failed.
+typedef SessionReread = ({Session? session, bool gone});
+
+/// A grownup ask that was emailed and is waiting on an answer; `failed` once it failed, expired, or passed with asked
+/// permissions still off.
 typedef PendingAsk = ({
   bool failed,
   String challengeId,
@@ -66,7 +70,7 @@ class AskWatcher {
   bool _started = false;
   final _asks = <String, PendingAsk>{};
   final _polling = <String, _Polling>{};
-  final _rereads = <String, Future<bool> Function()>{};
+  final _rereads = <String, Future<SessionReread> Function()>{};
   final _streamed = <String, String>{};
   final _fallbackDelays = <String, int>{};
   final _listeners = Listeners();
@@ -121,31 +125,54 @@ class AskWatcher {
   // A poll or stream result for an ask the session has since replaced is dropped, so it never lands on the new one.
   bool _isCurrent(String sessionId, String challengeId) => _asks[sessionId]?.challengeId == challengeId;
 
-  Future<bool> _reread(String sessionId) async {
+  Future<SessionReread> _reread(String sessionId) async {
     final attached = _rereads[sessionId];
     if (attached != null) return attached();
     try {
       final read = await _client.sessionGet(sessionId);
       final session = read.session;
-      if (session != null) _sessions?.publish(session);
-      return true;
+      if (session == null) return (session: null, gone: true);
+      _sessions?.publish(session);
+      return (session: session, gone: false);
     } catch (e) {
       KidLog.error('could not load the session', e);
-      return false;
+      return (session: null, gone: false);
     }
   }
 
   // The grant only counts once the granted session reached the store, so a failed read is retried, not dropped.
+  // A PASS can still leave asked permissions off (the grownup switched them off); those settle as failed.
   Future<void> _finishGranted(String sessionId, String challengeId, _Polling p) async {
     p.granted = true;
-    final read = await _reread(sessionId);
+    final (:session, :gone) = await _reread(sessionId);
     if (!_isCurrent(sessionId, challengeId)) return;
-    if (!read) {
+    if (session == null && !gone) {
       p.backoff = min(p.backoff * 2, _maxPollBackoffMs);
       _schedule(sessionId, p.backoff);
       return;
     }
     p.granted = false;
+    if (session == null) {
+      _asks.remove(sessionId);
+      _listeners.emit();
+      return;
+    }
+    final enabled = {
+      for (final x in session.permissions)
+        if (x.enabled) x.permissionName
+    };
+    final stillOff = [...?_asks[sessionId]?.permissions.where((name) => !enabled.contains(name))];
+    if (stillOff.isNotEmpty) {
+      _update(
+          sessionId,
+          (a) => (
+                failed: true,
+                challengeId: a.challengeId,
+                permissions: stillOff,
+                challengeKind: a.challengeKind,
+              ));
+      return;
+    }
     _asks.remove(sessionId);
     _listeners.emit();
   }
@@ -251,8 +278,8 @@ class AskWatcher {
   }
 
   /// While attached, a granted ask is re-read through [reread], so a mounted settings screen keeps its own read.
-  /// [reread] resolves false when the read failed, to be retried.
-  void Function() attach(String sessionId, Future<bool> Function() reread) {
+  /// A failed re-read is retried; a gone session clears the ask.
+  void Function() attach(String sessionId, Future<SessionReread> Function() reread) {
     _rereads[sessionId] = reread;
     return () {
       if (identical(_rereads[sessionId], reread)) _rereads.remove(sessionId);

@@ -102,7 +102,7 @@ class _PlayerRowState extends State<_PlayerRow> {
                     },
             ),
           ]),
-          if (_failed) _Text(KidElementName.danger, t.error),
+          if (_failed) Semantics(liveRegion: true, child: _Text(KidElementName.danger, t.error)),
         ]),
       ),
     );
@@ -175,6 +175,7 @@ class _VerifyAgeRowState extends State<_VerifyAgeRow> {
       );
     }
     final failed = _failedCode;
+    final checkFailed = mine && challenge.status == SettingsChallengeStatus.fail && failed == null;
     final label = strings.verifyAge.title;
     return _Row(
       name: name,
@@ -189,10 +190,15 @@ class _VerifyAgeRowState extends State<_VerifyAgeRow> {
             onTap: widget.disabled ? null : () => _request(settings, null),
           ),
           if (failed != null)
-            _Text(
-              KidElementName.danger,
-              failed == KidErrorCode.invalidRequest ? strings.verifyAge.invalidEmail : strings.verifyAge.error,
-            ),
+            Semantics(
+              liveRegion: true,
+              child: _Text(
+                KidElementName.danger,
+                failed == KidErrorCode.invalidRequest ? strings.verifyAge.invalidEmail : strings.verifyAge.error,
+              ),
+            )
+          else if (checkFailed)
+            Semantics(liveRegion: true, child: _Text(KidElementName.danger, strings.settings.ageCheckFailed)),
         ]),
       ),
     );
@@ -235,17 +241,24 @@ class _KidPermissionSettingsState extends State<KidPermissionSettings> {
   KidErrorCode? _failedCode;
   // The ask this form sent itself, so a verify-age row's request never shows here.
   bool _asking = false;
-  bool _askFailed = false;
+  List<PermissionName> _failedAsk = [];
   SettingsChallengeState? _lastChallenge;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final challenge = KidSettingsProvider.of(context).permissionSettings.challenge;
+    final settings = KidSettingsProvider.of(context).permissionSettings;
+    final challenge = settings.challenge;
+    // A permission that came on is no longer asked for, so switching it off later does not bring it back staged.
+    _staged = _stillOff(_staged, settings);
+    if (_failedAsk.isNotEmpty && _stillOff(_failedAsk, settings).isEmpty) {
+      _failedAsk = [];
+      _failedCode = null;
+    }
     // A parental-consent ask the watcher saw fail is staged again.
     if (challenge != _lastChallenge) {
       _lastChallenge = challenge;
-      if (_grownupError(challenge) && _staged.isEmpty) _staged = challenge.permissions;
+      if (_grownupError(challenge, settings) && _staged.isEmpty) _staged = _stillOff(challenge.permissions, settings);
     }
   }
 
@@ -255,15 +268,24 @@ class _KidPermissionSettingsState extends State<KidPermissionSettings> {
     super.dispose();
   }
 
-  bool _grownupError(SettingsChallengeState c) =>
-      c.status == SettingsChallengeStatus.error && c.challengeKind == ChallengeKind.parentalConsent;
+  List<PermissionName> _stillOff(List<PermissionName> names, UseKidPermissionSettings s) {
+    final enabled = {
+      for (final p in s.permissions)
+        if (p.enabled) p.permissionName
+    };
+    return [...names.where((n) => !enabled.contains(n))];
+  }
 
-  Future<void> _ask(UseKidPermissionSettings s) async {
-    if (_staged.isEmpty) return;
-    final names = _staged;
+  bool _grownupError(SettingsChallengeState c, UseKidPermissionSettings s) =>
+      (c.status == SettingsChallengeStatus.error || c.status == SettingsChallengeStatus.fail) &&
+      c.challengeKind == ChallengeKind.parentalConsent &&
+      _stillOff(c.permissions, s).isNotEmpty;
+
+  Future<void> _ask(UseKidPermissionSettings s, List<PermissionName> names) async {
+    if (names.isEmpty) return;
     setState(() {
       _staged = [];
-      _askFailed = false;
+      _failedAsk = [];
       _asking = true;
     });
     final res = await s.upgrade(names, approverEmail: s.hasApproverEmail ? null : _approverEmail.text.trim());
@@ -273,7 +295,7 @@ class _KidPermissionSettingsState extends State<KidPermissionSettings> {
       // A failed ask stages the same permissions again, with the error.
       if (!res.ok) _staged = names;
       _failedCode = res.ok ? null : (res.error?.code ?? KidErrorCode.unavailable);
-      _askFailed = !res.ok;
+      _failedAsk = res.ok ? [] : names;
     });
   }
 
@@ -289,9 +311,18 @@ class _KidPermissionSettingsState extends State<KidPermissionSettings> {
     final needsEmail = !s.hasApproverEmail && !inFlight;
     final waiting =
         challenge.status == SettingsChallengeStatus.pending && challenge.challengeKind != ChallengeKind.ageAssurance;
-    final grownupFailed = _askFailed || _grownupError(challenge);
+    final grownupError = _grownupError(challenge, s) ||
+        (challenge.status == SettingsChallengeStatus.fail &&
+            challenge.challengeKind == null &&
+            _stillOff(challenge.permissions, s).isNotEmpty);
+    final askFailed = _stillOff(_failedAsk, s).isNotEmpty;
+    final grownupFailed = askFailed || grownupError;
+    final declined = !askFailed && grownupError && challenge.status == SettingsChallengeStatus.fail;
+    final staged = _stillOff(_staged, s);
 
-    if (s.error != null && !s.isLoaded) return _withMaterial(context, _Text(KidElementName.danger, t.error));
+    if (s.error != null && !s.isLoaded) {
+      return _withMaterial(context, Semantics(liveRegion: true, child: _Text(KidElementName.danger, t.error)));
+    }
     if (!s.isLoaded) return const SizedBox.shrink();
     final rows = <Widget>[
       for (final p in s.permissions)
@@ -299,7 +330,7 @@ class _KidPermissionSettingsState extends State<KidPermissionSettings> {
           if (p.managedBy == ManagedBy.guardian)
             _GuardianRow(
               permission: p,
-              added: inFlight ? challenge.permissions.contains(p.permissionName) : _staged.contains(p.permissionName),
+              added: inFlight ? challenge.permissions.contains(p.permissionName) : staged.contains(p.permissionName),
               disabled: inFlight,
               onToggle: () => setState(() {
                 _staged = _staged.contains(p.permissionName)
@@ -308,10 +339,10 @@ class _KidPermissionSettingsState extends State<KidPermissionSettings> {
               }),
             )
           else if (p.verifiedAgeThreshold != null && !p.enabled)
-            _VerifyAgeRow(permission: p, disabled: inFlight || _staged.isNotEmpty)
+            _VerifyAgeRow(permission: p, disabled: inFlight || staged.isNotEmpty)
           else
             _PlayerRow(permission: p),
-      if (_staged.isNotEmpty || _asking || waiting)
+      if (staged.isNotEmpty || _asking || waiting)
         KidElement(
           appearance: core.appearance,
           keys: const [KidElementName.askForm],
@@ -331,8 +362,9 @@ class _KidPermissionSettingsState extends State<KidPermissionSettings> {
             ],
             _Button(
               label: _asking ? t.asking : (waiting ? t.waiting : t.askGrownup),
-              onPressed:
-                  !inFlight && !(needsEmail && !_isValidEmail(_approverEmail.text.trim())) ? () => _ask(s) : null,
+              onPressed: !inFlight && !(needsEmail && !_isValidEmail(_approverEmail.text.trim()))
+                  ? () => _ask(s, staged)
+                  : null,
             ),
           ]),
         ),
@@ -341,11 +373,13 @@ class _KidPermissionSettingsState extends State<KidPermissionSettings> {
           liveRegion: true,
           child: _Text(
             KidElementName.danger,
-            s.hasApproverEmail
-                ? t.error
-                : (_failedCode == KidErrorCode.invalidRequest
-                    ? strings.askAnAdult.invalidEmail
-                    : strings.askAnAdult.error),
+            declined
+                ? t.grownupDeclined
+                : s.hasApproverEmail
+                    ? t.error
+                    : (_failedCode == KidErrorCode.invalidRequest
+                        ? strings.askAnAdult.invalidEmail
+                        : strings.askAnAdult.error),
           ),
         ),
     ];
