@@ -6,6 +6,7 @@ import '../errors.dart';
 import '../log.dart';
 import '../models.dart';
 import 'challenge_watch.dart';
+import 'parent_code.dart';
 import 'session_store.dart';
 import 'timers.dart';
 import 'types.dart';
@@ -72,6 +73,7 @@ class AgeGateController {
         _resuming = challengeId != null || sessionId != null,
         _platformAgeSignal = platformAgeSignal ?? client.platformAgeSignal,
         _sessions = sessions,
+        _order = sessions?.order ?? SessionOrder(),
         _pollIntervalMs = pollIntervalMs,
         _now = now,
         _setTimer = setTimer,
@@ -145,6 +147,11 @@ class AgeGateController {
   int _checkAttempts = 0;
   bool _warnedLock = false;
   String? _etag;
+  final SessionOrder _order;
+  // One code request per challenge: a second refresh while it runs gets its result, so an older code never returns.
+  ({String challengeId, Future<KidResult> result})? _refreshing;
+  bool _repairing = false;
+  bool _repairAgain = false;
   late int _backoff;
   Object? _timer;
   bool _platformAsked = false;
@@ -179,6 +186,9 @@ class AgeGateController {
           _etag = null;
           _commit((s) => s.copyWith(session: session));
         },
+        order: _order,
+        // A dropped confirming read is repaired here, so the session it may have missed still reaches the gate.
+        onDropped: () => _repair(sessionId),
         pollIntervalMs: _pollIntervalMs,
         now: _now,
         setTimer: _setTimer,
@@ -238,7 +248,10 @@ class AgeGateController {
 
   void _commit([AgeGateState Function(AgeGateState s)? patch]) {
     final prev = _state.session;
-    final next = patch == null ? _state : patch(_state);
+    final patched = patch == null ? _state : patch(_state);
+    // The code stays until the grownup answers, since they may still scan it after the email goes out.
+    final keepsCode = patched.status == KidStatus.running || patched.status == KidStatus.pending;
+    final next = keepsCode ? patched : patched.copyWith(parentCode: null);
     _state = next.copyWith(step: _computeStep(next));
     _syncVerifyAge();
     _listeners.emit();
@@ -281,9 +294,13 @@ class AgeGateController {
     _scheduleWithinDeadline(_stream.start(challengeId) ? null : delay);
   }
 
+  // A grownup with the player can approve by QR code or code before any email is sent.
+  bool get _watching =>
+      _state.status == KidStatus.pending || (_state.status == KidStatus.running && _state.parentCode != null);
+
   void _rearm() {
     if (_polling || _timer != null || _stream.active || _state.challengeId == null) return;
-    if (_state.status != KidStatus.pending) return;
+    if (!_watching) return;
     _backoff = _interval;
     _watch(0);
   }
@@ -369,9 +386,16 @@ class AgeGateController {
         return;
       }
       if (res.status == 'PASS') {
+        // The check mints this session, so no other request for it can be in flight: its ticket is taken as its id
+        // first arrives, and an older copy still never replaces a newer one in the store.
+        final checked = res.session;
+        final minted = checked == null
+            ? null
+            : _admitRead(checked.sessionId, _order.take(checked.sessionId),
+                (session: checked, etag: null, notModified: false, notFound: null));
         _commit((s) => s.copyWith(
               status: KidStatus.pass,
-              session: res.session,
+              session: minted,
               sessionId: res.session?.sessionId,
               challengeId: null,
               claimToken: res.claimToken,
@@ -388,7 +412,9 @@ class AgeGateController {
               challengeKind: kind,
               rawChallengeStatus: RawChallengeStatus.pending,
               claimToken: res.claimToken,
+              parentCode: kind == ChallengeKind.parentalConsent ? ParentCode.of(challenge) : null,
             ));
+        if (_state.parentCode != null) _watch(_interval);
         return;
       }
       _fail(KidStatus.error,
@@ -435,6 +461,9 @@ class AgeGateController {
       return KidResult.failed(toKidError(e));
     }
     if (res.ok) {
+      // A grownup may have answered by code, or the challenge ended, while the email was in flight; that stands.
+      final live = _state.status == KidStatus.running || _state.status == KidStatus.pending;
+      if (_state.challengeId != challengeId || !live) return res;
       _backoff = _interval;
       _commit((s) => s.copyWith(status: KidStatus.pending, rawChallengeStatus: RawChallengeStatus.pending));
       _watch(_interval);
@@ -455,6 +484,9 @@ class AgeGateController {
     if (challengeId == null) return;
     try {
       final status = await _client.challengeGetStatus(challengeId);
+      // Another poll or the stream may have settled the challenge, or a new one began, while this read was out.
+      final live = _state.status == KidStatus.running || _state.status == KidStatus.pending;
+      if (_state.challengeId != challengeId || !live) return;
       _backoff = _interval;
       if (await _handleStatus(status)) _scheduleWithinDeadline(_stream.active ? null : _interval);
     } catch (e) {
@@ -473,9 +505,9 @@ class AgeGateController {
       final sessionId = status.sessionId ?? _state.sessionId;
       var session = _state.session;
       if (sessionId != null) {
+        final ticket = _order.take(sessionId);
         final read = await _client.sessionGet(sessionId);
-        _etag = read.etag;
-        session = read.session ?? session;
+        session = _admitRead(sessionId, ticket, read) ?? session;
       }
       _stopTimer();
       _stream.stop();
@@ -504,29 +536,110 @@ class AgeGateController {
     return true;
   }
 
+  /// Replaces an expired parent code with a new one for the same challenge. Valid only while `parentCode` is set.
+  Future<KidResult> refreshParentCode() async {
+    final challengeId = _state.challengeId;
+    if (challengeId == null || _state.parentCode == null) return KidResult.failed(localKidError());
+    final running = _refreshing;
+    if (running != null && running.challengeId == challengeId) return running.result;
+    final result = _requestParentCode(challengeId);
+    _refreshing = (challengeId: challengeId, result: result);
+    try {
+      return await result;
+    } finally {
+      if (identical(_refreshing?.result, result)) _refreshing = null;
+    }
+  }
+
+  Future<KidResult> _requestParentCode(String challengeId) async {
+    final Challenge otp;
+    try {
+      otp = await _client.challengeGenerateOtp(challengeId);
+    } catch (e) {
+      final error = toKidError(e);
+      KidLog.error('could not get a new parent code', error);
+      return KidResult.failed(error);
+    }
+    final parentCode = ParentCode.of(otp);
+    final live = _state.status == KidStatus.running || _state.status == KidStatus.pending;
+    if (parentCode != null && _state.challengeId == challengeId && live) {
+      _commit((s) => s.copyWith(parentCode: parentCode));
+    }
+    return const KidResult.ok();
+  }
+
   /// Re-reads the session; permissions can change out of band. An unchanged session is a cheap 304.
   Future<void> refreshSession() async {
     final sessionId = _state.sessionId;
-    if (sessionId == null) return;
+    if (sessionId != null) await _readSession(sessionId);
+  }
+
+  // A session read in the client's order: a response older than a commit already made gives way to the newest copy
+  // there is (the session store's, else the gate's own), so the gate never publishes an older session over it. A
+  // dropped read may still have seen a later server change, so one repair read follows. The etag moves only with a
+  // commit.
+  Session? _admitRead(String sessionId, int ticket, SessionRead read) {
+    final session = read.session;
+    if (session == null) return null;
+    if (_order.admit(sessionId, ticket)) {
+      _etag = read.etag;
+      return session;
+    }
+    // After the caller has committed, so the repaired session lands on the gate's session.
+    scheduleMicrotask(() => _repair(sessionId));
+    return _sessions?.current(sessionId) ?? (_state.sessionId == sessionId ? _state.session : null);
+  }
+
+  // One repair read in flight, and at most one more pass when another response is dropped meanwhile.
+  void _repair(String sessionId) {
+    if (_repairing) {
+      _repairAgain = true;
+      return;
+    }
+    _repairing = true;
+    unawaited(() async {
+      try {
+        do {
+          _repairAgain = false;
+          try {
+            await _readSession(sessionId);
+          } catch (e) {
+            KidLog.error('could not re-read the session', e);
+          }
+        } while (_repairAgain);
+      } finally {
+        _repairing = false;
+      }
+    }());
+  }
+
+  // In the client's session order: a response older than one already committed is dropped and repaired, since it may
+  // hold a change the newer read missed. The etag moves only with a commit.
+  Future<void> _readSession(String sessionId) async {
+    final ticket = _order.take(sessionId);
     final SessionRead read;
     try {
       read = await _client.sessionGet(sessionId, _etag);
     } catch (e) {
       throw toKidError(e);
     }
-    if (read.notModified) return;
-    _etag = read.etag;
     final session = read.session;
-    if (session != null) _commit((s) => s.copyWith(session: session));
+    if (read.notModified || session == null) return;
+    if (!_order.admit(sessionId, ticket)) {
+      _repair(sessionId);
+      return;
+    }
+    _etag = read.etag;
+    if (_state.sessionId == sessionId) _commit((s) => s.copyWith(session: session));
   }
 
   Future<void> _resume() async {
     final sessionId = _initialSessionId;
     if (sessionId != null) {
       try {
+        final ticket = _order.take(sessionId);
         final read = await _client.sessionGet(sessionId);
-        _etag = read.etag;
-        final session = read.session;
+        final session = _admitRead(sessionId, ticket, read);
         if (session != null) {
           _commit((s) => s.copyWith(
                 status: KidStatus.pass,

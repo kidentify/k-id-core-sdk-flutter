@@ -1,0 +1,37 @@
+name: Publish to pub.dev
+
+# The release run in kidentify/k-id pushes each version's tag here. pub.dev accepts the upload only from a run started
+# by a tag matching the package's tag pattern ({{version}}) and in the pub.dev environment.
+
+on:
+  push:
+    tags:
+      - '[0-9]+.[0-9]+.[0-9]+'
+
+permissions: {}
+
+jobs:
+  publish:
+    name: Publish k_id_core
+    runs-on: ubuntu-24.04
+    environment: pub.dev
+    permissions:
+      contents: read
+      id-token: write # pub.dev authenticates the upload with the run's OIDC token
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Install Flutter
+        uses: flutter-actions/setup-flutter@0e3ac53a5126c46be01612423cf26b5d59018adc # v5.0
+        with:
+          version: 3.47.8 # Keep in step with packages/core-sdk-flutter/mise.toml
+
+      # Registers the OIDC token for https://pub.dev, which `flutter pub publish` then uses.
+      - name: Get the pub.dev token
+        uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
+
+      - name: Publish
+        run: flutter pub publish --force

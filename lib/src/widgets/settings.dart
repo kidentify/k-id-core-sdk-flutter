@@ -238,27 +238,27 @@ class KidPermissionSettings extends StatefulWidget {
 class _KidPermissionSettingsState extends State<KidPermissionSettings> {
   List<PermissionName> _staged = [];
   final _approverEmail = TextEditingController();
-  KidErrorCode? _failedCode;
-  // The ask this form sent itself, so a verify-age row's request never shows here.
+  String _codeEmail = '';
+  // The ask this form is sending, so its button shows it and takes no second press.
   bool _asking = false;
-  List<PermissionName> _failedAsk = [];
   SettingsChallengeState? _lastChallenge;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final settings = KidSettingsProvider.of(context).permissionSettings;
-    final challenge = settings.challenge;
+    final s = KidSettingsProvider.of(context).permissionSettings;
+    final challenge = s.challenge;
     // A permission that came on is no longer asked for, so switching it off later does not bring it back staged.
-    _staged = _stillOff(_staged, settings);
-    if (_failedAsk.isNotEmpty && _stillOff(_failedAsk, settings).isEmpty) {
-      _failedAsk = [];
-      _failedCode = null;
-    }
-    // A parental-consent ask the watcher saw fail is staged again.
+    _staged = _stillOff(_staged, s);
+    // A failed ask's permissions still off are staged again, so a retry edits and submits the same list: a grownup ask
+    // whose own request failed, or one the challenge settled as fail; not a resumed ask that failed before its kind was
+    // known.
     if (challenge != _lastChallenge) {
       _lastChallenge = challenge;
-      if (_grownupError(challenge, settings) && _staged.isEmpty) _staged = _stillOff(challenge.permissions, settings);
+      final again = (challenge.status == SettingsChallengeStatus.error && _isGrownupAsk(challenge, s.permissions)) ||
+          (challenge.status == SettingsChallengeStatus.fail &&
+              challenge.challengeKind == ChallengeKind.parentalConsent);
+      if (again && _staged.isEmpty) _staged = _stillOff(challenge.permissions, s);
     }
   }
 
@@ -266,6 +266,16 @@ class _KidPermissionSettingsState extends State<KidPermissionSettings> {
   void dispose() {
     _approverEmail.dispose();
     super.dispose();
+  }
+
+  /// Whether the ask on screen is a grownup ask rather than a verify-age row's own age check: by its kind, or before
+  /// the kind is known, by its permissions, which a grownup ask only has guardian-managed.
+  bool _isGrownupAsk(SettingsChallengeState c, List<Permission> permissions) {
+    final kind = c.challengeKind;
+    if (kind != null) return kind == ChallengeKind.parentalConsent;
+    return c.permissions.isNotEmpty &&
+        c.permissions
+            .every((name) => permissions.any((p) => p.permissionName == name && p.managedBy == ManagedBy.guardian));
   }
 
   List<PermissionName> _stillOff(List<PermissionName> names, UseKidPermissionSettings s) {
@@ -276,27 +286,18 @@ class _KidPermissionSettingsState extends State<KidPermissionSettings> {
     return [...names.where((n) => !enabled.contains(n))];
   }
 
-  bool _grownupError(SettingsChallengeState c, UseKidPermissionSettings s) =>
-      (c.status == SettingsChallengeStatus.error || c.status == SettingsChallengeStatus.fail) &&
-      c.challengeKind == ChallengeKind.parentalConsent &&
-      _stillOff(c.permissions, s).isNotEmpty;
-
-  Future<void> _ask(UseKidPermissionSettings s, List<PermissionName> names) async {
-    if (names.isEmpty) return;
+  Future<void> _ask(UseKidPermissionSettings s, {required bool retryEmail}) async {
+    final names = retryEmail ? s.challenge.permissions : _stillOff(_staged, s);
+    if (names.isEmpty || _asking) return;
     setState(() {
       _staged = [];
-      _failedAsk = [];
       _asking = true;
     });
-    final res = await s.upgrade(names, approverEmail: s.hasApproverEmail ? null : _approverEmail.text.trim());
-    if (!mounted) return;
-    setState(() {
-      _asking = false;
-      // A failed ask stages the same permissions again, with the error.
-      if (!res.ok) _staged = names;
-      _failedCode = res.ok ? null : (res.error?.code ?? KidErrorCode.unavailable);
-      _failedAsk = res.ok ? [] : names;
-    });
+    final email = _approverEmail.text.trim();
+    // The ask's failure, like the rest of it, is the controller's (askError): a result that returns late never lands
+    // here.
+    await s.upgrade(names, approverEmail: s.hasApproverEmail || email.isEmpty ? null : email);
+    if (mounted) setState(() => _asking = false);
   }
 
   @override
@@ -311,13 +312,21 @@ class _KidPermissionSettingsState extends State<KidPermissionSettings> {
     final needsEmail = !s.hasApproverEmail && !inFlight;
     final waiting =
         challenge.status == SettingsChallengeStatus.pending && challenge.challengeKind != ChallengeKind.ageAssurance;
-    final grownupError = _grownupError(challenge, s) ||
-        (challenge.status == SettingsChallengeStatus.fail &&
-            challenge.challengeKind == null &&
-            _stillOff(challenge.permissions, s).isNotEmpty);
-    final askFailed = _stillOff(_failedAsk, s).isNotEmpty;
-    final grownupFailed = askFailed || grownupError;
-    final declined = !askFailed && grownupError && challenge.status == SettingsChallengeStatus.fail;
+    // A request whose email to the linked grownup failed keeps its code; the button retries that email.
+    final retryEmail = waiting &&
+        challenge.parentCode != null &&
+        s.hasApproverEmail &&
+        !KidSettingsProvider.of(context).settings.state.askEmailed;
+    final askError = KidSettingsProvider.of(context).settings.state.askError;
+    // While any permission it asked for is still off: a settled ask, or one still waiting whose email failed. A failed
+    // ask whose kind is still unknown is shown as the grownup's.
+    final grownupFailed = (_isGrownupAsk(challenge, s.permissions) ||
+            (challenge.status == SettingsChallengeStatus.fail && challenge.challengeKind == null)) &&
+        (challenge.status == SettingsChallengeStatus.error ||
+            challenge.status == SettingsChallengeStatus.fail ||
+            askError != null) &&
+        _stillOff(challenge.permissions, s).isNotEmpty;
+    final declined = grownupFailed && challenge.status == SettingsChallengeStatus.fail;
     final staged = _stillOff(_staged, s);
 
     if (s.error != null && !s.isLoaded) {
@@ -361,13 +370,37 @@ class _KidPermissionSettingsState extends State<KidPermissionSettings> {
               const SizedBox(height: 12),
             ],
             _Button(
-              label: _asking ? t.asking : (waiting ? t.waiting : t.askGrownup),
-              onPressed: !inFlight && !(needsEmail && !_isValidEmail(_approverEmail.text.trim()))
-                  ? () => _ask(s, staged)
+              label: _asking ? t.asking : (waiting && !retryEmail ? t.waiting : t.askGrownup),
+              // Never while an ask from here is still sending; while a request waits, only to retry its email.
+              onPressed: !_asking &&
+                      (!inFlight || retryEmail) &&
+                      !(needsEmail &&
+                          _approverEmail.text.trim().isNotEmpty &&
+                          !_isValidEmail(_approverEmail.text.trim()))
+                  ? () => _ask(s, retryEmail: retryEmail)
                   : null,
             ),
           ]),
         ),
+      if (waiting && challenge.parentCode != null) ...[
+        // Keyed by request, so a card's or form's own result never lands on a newer request's view.
+        _ParentCodeCard(
+          key: ValueKey(('code', challenge.challengeId)),
+          parentCode: challenge.parentCode!,
+          refresh: KidSettingsProvider.of(context).settings.refreshParentCode,
+        ),
+        // Once the ask is emailed, from here or anywhere else, the form gives way to the waiting button alone.
+        if (!s.hasApproverEmail && !KidSettingsProvider.of(context).settings.state.askEmailed) ...[
+          const _OrDivider(),
+          _ChallengeEmailForm(
+            key: ValueKey(('email', challenge.challengeId)),
+            strings: (s) => s.askAnAdult,
+            element: KidElementName.askAnAdult,
+            setEmail: (email) => _codeEmail = email,
+            send: () => s.upgrade(challenge.permissions, approverEmail: _codeEmail),
+          ),
+        ],
+      ],
       if (grownupFailed)
         Semantics(
           liveRegion: true,
@@ -377,7 +410,7 @@ class _KidPermissionSettingsState extends State<KidPermissionSettings> {
                 ? t.grownupDeclined
                 : s.hasApproverEmail
                     ? t.error
-                    : (_failedCode == KidErrorCode.invalidRequest
+                    : (askError?.code == KidErrorCode.invalidRequest
                         ? strings.askAnAdult.invalidEmail
                         : strings.askAnAdult.error),
           ),

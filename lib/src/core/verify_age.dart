@@ -6,6 +6,7 @@ import '../errors.dart';
 import '../log.dart';
 import '../models.dart';
 import 'challenge_watch.dart';
+import 'session_store.dart';
 import 'timers.dart';
 import 'types.dart';
 
@@ -65,13 +66,17 @@ const _initial = VerifyAgeState(
   error: null,
 );
 
-/// Verifies the player is an adult on an established session.
+/// Verifies the player is an adult on an established session. With [order], the client's session order, the
+/// confirming read takes a ticket when sent and reaches `onSession` only if no newer session read or write has
+/// committed meanwhile; otherwise `onDropped` is called, so the owner repairs it with a fresh read.
 class VerifyAgeController {
   VerifyAgeController({
     required Client client,
     required String sessionId,
     required Future<int?> Function() civilAge,
     void Function(Session session)? onSession,
+    SessionOrder? order,
+    void Function()? onDropped,
     int? pollIntervalMs,
     int Function() now = defaultNow,
     SetTimer setTimer = defaultSetTimer,
@@ -80,6 +85,8 @@ class VerifyAgeController {
         _sessionId = sessionId,
         _civilAge = civilAge,
         _onSession = onSession,
+        _order = order,
+        _onDropped = onDropped,
         _now = now,
         _setTimer = setTimer,
         _clearTimer = clearTimer,
@@ -101,6 +108,8 @@ class VerifyAgeController {
   final String _sessionId;
   final Future<int?> Function() _civilAge;
   final void Function(Session session)? _onSession;
+  final SessionOrder? _order;
+  final void Function()? _onDropped;
   final int Function() _now;
   final SetTimer _setTimer;
   final ClearTimer _clearTimer;
@@ -189,10 +198,17 @@ class VerifyAgeController {
     int? verifiedAge;
     int? civilAge;
     try {
+      final ticket = _order?.take(_sessionId);
       final read = await _client.sessionGet(_sessionId);
       if (id != _confirmation) return;
       final session = read.session;
-      if (session != null) _onSession?.call(session);
+      if (session != null) {
+        if (ticket == null || _order?.admit(_sessionId, ticket) != false) {
+          _onSession?.call(session);
+        } else {
+          _onDropped?.call();
+        }
+      }
       verifiedAge = session?.ageVerification?.verifiedAge;
       civilAge = await _civilAge();
       if (id != _confirmation) return;

@@ -1,6 +1,6 @@
 Pod::Spec.new do |s|
   s.name             = 'k_id_core'
-  s.version          = '1.0.1'
+  s.version          = '1.1.0'
   s.summary          = 'The k-ID SDK for Flutter apps.'
   s.homepage         = 'https://github.com/kidentify/k-id-core-sdk-flutter'
   s.author           = { 'k-ID' => 'support@k-id.com' }

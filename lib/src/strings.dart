@@ -33,6 +33,16 @@ class KidEmailStrings {
     required this.submitting,
     required this.error,
     required this.invalidEmail,
+    this.codeTitle = '',
+    this.codeDescription = '',
+    this.codeWebsite = '',
+    this.codeLabel = '',
+    this.qrCodeScreenReaderLabel = '',
+    this.codeExpiredDescription = '',
+    this.refreshCode = '',
+    this.refreshingCode = '',
+    this.refreshCodeError = '',
+    this.or = '',
   });
 
   final String title;
@@ -42,6 +52,21 @@ class KidEmailStrings {
   final String submitting;
   final String error;
   final String invalidEmail;
+
+  /// The parent-code strings apply to `askAnAdult` only; `verifyAge` leaves them empty.
+  final String codeTitle;
+
+  final String codeDescription;
+
+  /// `{website}` is where the grownup types the code.
+  final String codeWebsite;
+  final String codeLabel;
+  final String qrCodeScreenReaderLabel;
+  final String codeExpiredDescription;
+  final String refreshCode;
+  final String refreshingCode;
+  final String refreshCodeError;
+  final String or;
 }
 
 class KidSettingsStrings {

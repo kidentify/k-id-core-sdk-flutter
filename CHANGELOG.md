@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.0
+
+- A grownup who is with the player can approve on their own phone: `KidAskAnAdult` and `KidSettings` show a QR code and a code above the email form. Apps with their own screens read `parentCode` and call `refreshParentCode()` on `ageGate` and `permissionSettings`.
+- `upgrade(names)` without an email, when the player has no linked grownup, shows a code instead of failing; calling it again with an email sends the request too.
+- If that email fails, the request stays pending with its code, and asking again with the same permissions retries it.
+- The code card shows the QR code, then the website, then the code in large spaced letters, with "Or" between it and the email card. The visible "Code:" label is gone; screen readers still hear it.
+- The QR code depends on `qr` ^3.0.2, which works on the package's floor of Dart 3.5 and Flutter 3.24. An app that depends on `qr` 4.x, directly or through another package, can't add this version until it moves to `qr` 3.x.
+
 ## 1.0.1
 
 - **Breaking:** `SettingsChallengeStatus` has a new `fail` value for a sent request that failed, expired, wasn't approved, or passed with an asked permission still off. `error` now only means the request couldn't be sent.

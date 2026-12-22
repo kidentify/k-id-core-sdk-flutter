@@ -156,13 +156,27 @@ class Requirements {
 }
 
 class Challenge {
-  const Challenge({required this.challengeId, this.type});
+  const Challenge({required this.challengeId, this.type, this.oneTimePassword, this.otpExpiresAt, this.url});
 
-  factory Challenge.fromJson(Json json) =>
-      Challenge(challengeId: json['challengeId'] as String? ?? '', type: json['type'] as String?);
+  factory Challenge.fromJson(Json json) => Challenge(
+        challengeId: json['challengeId'] as String? ?? '',
+        type: json['type'] as String?,
+        oneTimePassword: json['oneTimePassword'] as String?,
+        otpExpiresAt: json['otpExpiresAt'] as String?,
+        url: json['url'] as String?,
+      );
 
   final String challengeId;
   final String? type;
+
+  /// The code a grownup with the player types to open the challenge on their own phone.
+  final String? oneTimePassword;
+
+  /// When [oneTimePassword] and [url] stop working, as an ISO 8601 date.
+  final String? otpExpiresAt;
+
+  /// The link to show as a QR code, exactly as received.
+  final String? url;
 }
 
 class ChallengeStatus {

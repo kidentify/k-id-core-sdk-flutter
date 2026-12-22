@@ -1,5 +1,5 @@
 group = "com.kid.core.flutter"
-version = "1.0.1"
+version = "1.1.0"
 
 buildscript {
     val kotlinVersion = "2.4.0"

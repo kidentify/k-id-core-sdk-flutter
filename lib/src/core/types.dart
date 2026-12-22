@@ -1,5 +1,6 @@
 import '../errors.dart';
 import '../models.dart';
+import 'parent_code.dart';
 
 /// The single status the whole surface reads. `running` is capturing or not started; `pending` is consent sent and
 /// waiting; `pass`, `prohibited` and `fail` are terminal; `error` is an unrecoverable failure.
@@ -28,6 +29,7 @@ class AgeGateState {
     required this.claimToken,
     required this.rawChallengeStatus,
     required this.expiresAt,
+    this.parentCode,
     required this.requirements,
     required this.emailProvided,
     required this.error,
@@ -46,6 +48,9 @@ class AgeGateState {
 
   /// The challenge's deadline, or null when it has none. The flow moves to `fail` at this time.
   final String? expiresAt;
+
+  /// Set while a parental consent challenge can be opened with a QR code or a code.
+  final ParentCode? parentCode;
   final Requirements? requirements;
 
   /// True when the email arrived as a provider input, so the email forms stay hidden.
@@ -64,6 +69,7 @@ class AgeGateState {
     Object? claimToken = unset,
     Object? rawChallengeStatus = unset,
     Object? expiresAt = unset,
+    Object? parentCode = unset,
     Object? requirements = unset,
     bool? emailProvided,
     Object? error = unset,
@@ -79,6 +85,7 @@ class AgeGateState {
         rawChallengeStatus:
             identical(rawChallengeStatus, unset) ? this.rawChallengeStatus : rawChallengeStatus as RawChallengeStatus?,
         expiresAt: identical(expiresAt, unset) ? this.expiresAt : expiresAt as String?,
+        parentCode: identical(parentCode, unset) ? this.parentCode : parentCode as ParentCode?,
         requirements: identical(requirements, unset) ? this.requirements : requirements as Requirements?,
         emailProvided: emailProvided ?? this.emailProvided,
         error: identical(error, unset) ? this.error : error as KidError?,

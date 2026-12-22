@@ -1,6 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:qr/qr.dart';
 
 import '../catalog/permissions.dart';
+import '../core/parent_code.dart';
 import '../core/settings.dart';
 import '../core/types.dart';
 import '../core/verify_age.dart';
@@ -11,6 +15,7 @@ import 'appearance.dart';
 import 'jurisdictions.dart';
 import 'providers.dart';
 
+part 'parent_code.dart';
 part 'settings.dart';
 
 /// An age input the jurisdiction may approve.
@@ -400,6 +405,7 @@ class _KidCollectAgeState extends State<KidCollectAge> {
 
 class _ChallengeEmailForm extends StatefulWidget {
   const _ChallengeEmailForm({
+    super.key,
     required this.strings,
     required this.element,
     required this.setEmail,
@@ -472,14 +478,23 @@ class _GateEmailForm extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final gate = KidSessionProvider.of(context).gate;
-    if (gate.state.step != step || gate.state.emailProvided) return const SizedBox.shrink();
-    return _ChallengeEmailForm(
-      strings: strings,
-      element: element,
-      setEmail: gate.setEmail,
-      send: gate.submit,
-      onSent: onSent,
-    );
+    final showsForm = gate.state.step == step && !gate.state.emailProvided;
+    // The code shows from the moment the challenge exists until the grownup answers, even after the email is sent.
+    final parentCode = step == AgeGateStep.parentalConsent ? gate.state.parentCode : null;
+    final form = showsForm
+        ? _ChallengeEmailForm(
+            strings: strings,
+            element: element,
+            setEmail: gate.setEmail,
+            send: gate.submit,
+            onSent: onSent,
+          )
+        : null;
+    if (parentCode == null) return form ?? const SizedBox.shrink();
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _ParentCodeCard(parentCode: parentCode, refresh: gate.refreshParentCode),
+      if (form != null) ...[const SizedBox(height: 12), const _OrDivider(), const SizedBox(height: 12), form],
+    ]);
   }
 }
 
@@ -543,7 +558,11 @@ class KidAgeGate extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [KidSelectJurisdiction(), KidCollectAge(), KidAskAnAdult(), KidVerifyAge()],
         ),
-      KidStatus.pending => pending ?? none,
+      KidStatus.pending => Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [const KidAskAnAdult(), if (pending != null) pending!],
+        ),
       KidStatus.pass => pass ?? none,
       KidStatus.prohibited => prohibited ?? none,
       KidStatus.fail => fail ?? none,

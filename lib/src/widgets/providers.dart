@@ -8,6 +8,7 @@ import '../catalog/permissions.dart';
 import '../client.dart';
 import '../core/age_gate.dart';
 import '../core/ask_watcher.dart';
+import '../core/parent_code.dart';
 import '../core/session_store.dart';
 import '../core/settings.dart';
 import '../core/types.dart';
@@ -210,7 +211,7 @@ class _KidCoreProviderState extends State<KidCoreProvider> {
 
 /// The age gate's status, ids, requirements and `submit`.
 class UseKidAgeGate {
-  const UseKidAgeGate._(this._state, this.submit);
+  const UseKidAgeGate._(this._state, this.submit, this.refreshParentCode);
 
   final AgeGateState _state;
 
@@ -230,6 +231,13 @@ class UseKidAgeGate {
 
   /// Sends the challenge email once the check has produced a challenge; call it again to re-send.
   final Future<KidResult> Function() submit;
+
+  /// What a grownup with the player needs to approve on their own phone: set from the moment the challenge exists
+  /// until it is approved or ends; null after a resume.
+  ParentCode? get parentCode => _state.parentCode;
+
+  /// Replaces an expired [parentCode] with a new one for the same challenge. Valid only while [parentCode] is set.
+  final Future<KidResult> Function() refreshParentCode;
 }
 
 /// Verifies the player is an adult on the established session; the headless form of `KidSessionVerifyAge`.
@@ -339,7 +347,7 @@ class KidAgeGateController extends ChangeNotifier {
     notifyListeners();
   }
 
-  UseKidAgeGate get ageGate => UseKidAgeGate._(_gate.state, _gate.submit);
+  UseKidAgeGate get ageGate => UseKidAgeGate._(_gate.state, _gate.submit, _gate.refreshParentCode);
 
   UseKidSession get session {
     final verifyAge = _gate.sessionVerifyAge;
@@ -503,7 +511,8 @@ class UseKidPermissionSettings {
   /// Why the session failed to load, or null; show an error and call [refresh] to retry.
   KidError? get error => _state.error;
 
-  /// Whether the session has an approver email. When false, collect one and pass it to [upgrade].
+  /// Whether the session has an approver email. When false, [upgrade] without an email shows a code
+  /// (`challenge.parentCode`); calling it again with an email sends the request too.
   bool get hasApproverEmail => _state.session?.hasApproverEmail != false;
 
   /// The in-flight ask, for a custom waiting view.
@@ -512,12 +521,17 @@ class UseKidPermissionSettings {
   /// Turns a player-managed permission on or off. Guardian-managed and prohibited ones are rejected.
   Future<KidResult> change(PermissionName name, bool enabled) => _controller.change(name, enabled);
 
-  /// Asks for permissions in one request. A guardian-managed set is emailed to the grownup ([approverEmail] when
-  /// [hasApproverEmail] is false). A player-managed permission with a `verifiedAgeThreshold` is asked for on its own:
+  /// Asks for permissions in one request. A guardian-managed set goes to the grownup. When [hasApproverEmail] is
+  /// false, calling it without an email shows a code (`challenge.parentCode`); calling it again with an email sends
+  /// the request too. If the email fails for a request with a code, this returns the error and the request stays
+  /// pending with its code; call it again with the same permissions to retry the email. A player-managed permission with a `verifiedAgeThreshold` is asked for on its own:
   /// without an email this returns `invalidRequest` when an age check is needed; call it again with the player's own
   /// email. One call can't mix permissions with a `verifiedAgeThreshold` and ones without.
   Future<KidResult> upgrade(List<PermissionName> names, {String? approverEmail}) =>
       _controller.upgrade(names, approverEmail);
+
+  /// Replaces an expired `challenge.parentCode` with a new one for the same request. Valid only while it is set.
+  Future<KidResult> refreshParentCode() => _controller.refreshParentCode();
 
   Future<void> refresh() => _controller.refresh();
 }

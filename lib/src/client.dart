@@ -98,6 +98,9 @@ abstract interface class Client {
     Cancel cancel,
   );
 
+  /// Gives a parental consent or session upgrade challenge a new code and link, once its code has expired.
+  Future<Challenge> challengeGenerateOtp(String challengeId);
+
   /// Omit [email] to reach the challenge's existing approver. Re-callable to re-send to a still-pending challenge.
   Future<KidResult> challengeSendEmail(String challengeId, [String? email]);
 
@@ -430,6 +433,13 @@ class FapiClient implements Client {
     // A proxy that answers with something other than a stream can't stream to this client.
     if (!streaming) throw _kidError(0, const {});
     return (closed: true, retryMs: parser.retryMs);
+  }
+
+  @override
+  Future<Challenge> challengeGenerateOtp(String challengeId) async {
+    final sent = await _trusted('/challenge/generate-otp', method: 'POST', body: {'challengeId': challengeId});
+    if (!sent.ok) throw _errorOf(sent, notFound: ErrorMessage.challengeNotFound);
+    return Challenge.fromJson({...sent.data, 'challengeId': challengeId});
   }
 
   @override

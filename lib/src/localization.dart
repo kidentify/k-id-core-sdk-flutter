@@ -32,6 +32,16 @@ class KidEmailLocalization {
     this.submitting,
     this.error,
     this.invalidEmail,
+    this.codeTitle,
+    this.codeDescription,
+    this.codeWebsite,
+    this.codeLabel,
+    this.qrCodeScreenReaderLabel,
+    this.codeExpiredDescription,
+    this.refreshCode,
+    this.refreshingCode,
+    this.refreshCodeError,
+    this.or,
   });
 
   final String? title;
@@ -41,6 +51,16 @@ class KidEmailLocalization {
   final String? submitting;
   final String? error;
   final String? invalidEmail;
+  final String? codeTitle;
+  final String? codeDescription;
+  final String? codeWebsite;
+  final String? codeLabel;
+  final String? qrCodeScreenReaderLabel;
+  final String? codeExpiredDescription;
+  final String? refreshCode;
+  final String? refreshingCode;
+  final String? refreshCodeError;
+  final String? or;
 }
 
 class KidSettingsLocalization {
@@ -241,6 +261,16 @@ KidStrings mergeStrings(KidLocalization? overrides) {
           submitting: o.submitting ?? base.submitting,
           error: o.error ?? base.error,
           invalidEmail: o.invalidEmail ?? base.invalidEmail,
+          codeTitle: o.codeTitle ?? base.codeTitle,
+          codeDescription: o.codeDescription ?? base.codeDescription,
+          codeWebsite: o.codeWebsite ?? base.codeWebsite,
+          codeLabel: o.codeLabel ?? base.codeLabel,
+          qrCodeScreenReaderLabel: o.qrCodeScreenReaderLabel ?? base.qrCodeScreenReaderLabel,
+          codeExpiredDescription: o.codeExpiredDescription ?? base.codeExpiredDescription,
+          refreshCode: o.refreshCode ?? base.refreshCode,
+          refreshingCode: o.refreshingCode ?? base.refreshingCode,
+          refreshCodeError: o.refreshCodeError ?? base.refreshCodeError,
+          or: o.or ?? base.or,
         );
   final j = overrides.jurisdiction;
   final a = overrides.age;

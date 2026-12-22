@@ -1,2 +1,2 @@
 /// The SDK's version.
-const kidSdkVersion = '1.0.1';
+const kidSdkVersion = '1.1.0';

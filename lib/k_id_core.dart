@@ -5,6 +5,7 @@ library;
 export 'src/catalog/jurisdictions.dart' show JurisdictionCode;
 export 'src/catalog/permissions.dart' show PermissionName;
 export 'src/client.dart' show DeclareField, KidDeclare;
+export 'src/core/parent_code.dart' show ParentCode;
 export 'src/core/settings.dart' show SettingsChallengeState, SettingsChallengeStatus;
 export 'src/core/types.dart' show ChallengeKind, KidStatus, RawChallengeStatus;
 export 'src/core/verify_age.dart' show VerifyAgeStep;
